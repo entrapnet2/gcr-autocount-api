@@ -843,6 +843,23 @@ namespace GCR_autocount_api
                 ["/CashBook/delete/{docNo}"] = GetPathItem("DELETE", "Delete Cash Book Voucher", "Cash Book", "Delete a cash book voucher. Returns JSON."),
                 #endregion
 
+                #region Journal Entry
+                ["/JournalEntry/getAll"] = GetPathItem("GET", "Get all Journal Entries", "Journal Entry", "Retrieve all journal entry headers"),
+                ["/JournalEntry/count"] = GetPathItem("GET", "Count Journal Entries", "Journal Entry", "Get total number of journal entries. Supports optional $filter for filtered counts"),
+                ["/JournalEntry/getSingle/{docNo}"] = GetPathItem("GET", "Get Single Journal Entry", "Journal Entry", "Retrieve a single journal entry header"),
+                ["/JournalEntry/getDetail/{docNo}"] = GetPathItem("GET", "Get Journal Entry Details", "Journal Entry", "Retrieve journal entry GL detail lines"),
+                ["/JournalEntry/add"] = GetPathItem("POST", "Add Journal Entry", "Journal Entry", "Post a balanced journal entry (direct GL posting). Returns JSON {success, docNo, message}.\n\n**Validation (nothing is saved unless all pass):** `docDate` (dd-MM-yyyy) is required, at least 2 lines, each line must be a debit OR a credit (one positive amount, the other zero), and total debits must equal total credits — otherwise HTTP 400 {success:false, message}.\n\n**docNo is optional**: omit (or send \"\") to let AutoCount auto-generate the running number; optionally pass `docNoFormatName` to pick a numbering format.\n\n**Per detail line:** `accNo` (required), `debit`/`credit`, optional `description`, `projNo` (or `project`) + `deptNo` (or `department`) for branch P&L.\n\n**Tax — no-tax lines**: omit `taxCode` or send `null` for no tax (stored as NULL). Setting `accNo` auto-fills TaxCode from the account default, so the API explicitly clears it when `taxCode` is omitted/null. To charge tax, send an explicit code from GET /TaxCode/getAll.", true, new {
+                    docNo = "",
+                    docNoFormatName = "",
+                    docDate = "15-01-2024",
+                    description = "Year-end adjustment",
+                    detailList = new[] {
+                        new { accNo = "9100-0000", description = "Adjustment", debit = 100.00, credit = 0.00, projNo = "HQ" },
+                        new { accNo = "1100-0000", description = "Adjustment", debit = 0.00, credit = 100.00, projNo = "" }
+                    }
+                }),
+                #endregion
+
                 #region General Ledger
                 ["/GL/getMovement"] = GetPathItemWithQueryParams("GET", "Get GL Movement", "General Ledger", "READ-ONLY ledger movement aggregated straight from GL postings (GLDTL), covering every source: sales/purchase invoices, debit/credit notes, Cash Book, journals, opening balances. Amounts are home-currency (Debit = HomeDR, Credit = HomeCR).\n\nReturns rows like {accNo, accDesc, accType, month, projNo, deptNo, debit, credit}.\n\n**Query Parameters:**\n- fromDate/toDate: dd-MM-yyyy range (optional; default all history to today)\n- groupBy: comma list of month,project,dept (optional; default month). Non-grouped dimensions return 'ALL'.", "fromDate,toDate,groupBy"),
                 ["/GL/getEntries"] = GetPathItemWithQueryParams("GET", "Get GL Entries", "General Ledger", "READ-ONLY individual ledger entries behind the getMovement totals — same GLDTL table, so HomeDR/HomeCR sums agree to the sen. Covers every source: sales/purchase invoices, credit/debit notes, receipts, payments, Cash Book, journals, opening balances.\n\n**Query Parameters:**\n- accNo (REQUIRED): one account, or several comma-separated (e.g. `310-1000` or `310-1000,320-0000`)\n- fromDate/toDate: dd-MM-yyyy range (optional; default all history to today, same as getMovement)\n- projNo: one project only (optional)\n- $top (default 500, max 1000) / $skip: paging, oldest entries first\n\nReturns rows like {TransDate (dd-MM-yyyy), AccNo, AccDesc, SourceType (RI/OR/PV/JE/OB...), DocNo (from RefNo1, e.g. IV-0012), Description, RefNo (cheque no. from RefNo2), ProjNo, DeptNo, HomeDR, HomeCR}.", "accNo,fromDate,toDate,projNo"),
@@ -998,6 +1015,7 @@ namespace GCR_autocount_api
                 ["SalesAgent"] = new[] { "AgentCode", "AgentName", "Phone", "Email" },
                 ["StockLocation"] = new[] { "Location", "Description", "Address1", "Phone1", "Contact" },
                 ["JournalEntry"] = new[] { "DocNo", "DocDate", "Description", "TotalDebit", "TotalCredit" },
+                ["Journal Entry"] = new[] { "DocNo", "DocDate", "Description", "TotalDebit", "TotalCredit" },
                 ["DocNoFormat"] = new[] { "Name", "DocType", "IsDefault", "Format", "Sample", "NextNumber" },
                 ["Cash Book"] = new[] { "DocNo", "DocDate", "PayTo", "Description", "Total" },
                 ["Tax Code"] = new[] { "TaxCode", "TaxCodeDescription", "TaxRate", "TaxAccNo", "GovtTaxCode" }
