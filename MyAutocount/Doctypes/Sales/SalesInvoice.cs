@@ -170,98 +170,121 @@ namespace GCR_autocount_api.Doctypes.Sales
             return Sql.GetSingleDetailFromSql(userSession, DatabaseTable, DetailTable, docNo);
         }
 
-        private string Add(dynamic data)
+        /// <summary>
+        /// Add one sales invoice. Answers JSON {success, docNo, message} like /CashBook/add.
+        /// Optional header fields: docNo (omit = AutoCount numbers it), docNoFormatName, refNo, note,
+        /// displayTerm (e.g. "30 DAYS", must exist in AutoCount's Terms). Per line: taxCode sent as
+        /// null or "" = no tax; taxCode left out = the item's own tax code.
+        /// </summary>
+        private Response Add(dynamic data)
         {
-            if (Auth.Login(userSession))
+            if (!Auth.Login(userSession))
             {
-                try
-                {
-                    string docNo = data.docNo;
-
-                    AutoCount.Invoicing.Sales.Invoice.InvoiceCommand cmd =
-                        AutoCount.Invoicing.Sales.Invoice.InvoiceCommand.Create(userSession, userSession.DBSetting);
-                    AutoCount.Invoicing.Sales.Invoice.Invoice doc = cmd.AddNew();
-
-                    if (!string.IsNullOrEmpty(docNo?.ToString()))
-                    {
-                        doc.DocNo = docNo;
-                    }
-                    doc.DebtorCode = data.debtorCode;
-                    doc.DocDate = DateStringToDateTime(data.date.ToString());
-
-                    if (data.description != null)
-                        doc.Description = data.description.ToString();
-
-                    if (data.currencyRate != null)
-                        doc.CurrencyRate = decimal.Parse(data.currencyRate.ToString());
-
-                    if (data.agent != null)
-                        doc.Agent = data.agent.ToString();
-
-                    if (data.shipInfo != null)
-                        doc.ShipInfo = data.shipInfo;
-
-                    if (data.detailList != null)
-                    {
-                        dynamic detailList = data.detailList;
-
-                        foreach (dynamic detailObject in detailList)
-                        {
-                            AutoCount.Invoicing.Sales.Invoice.InvoiceDetail detail = doc.AddDetail();
-
-                            if (detailObject.accNo != null)
-                                detail.AccNo = detailObject.accNo.ToString();
-
-                            if (detailObject.itemCode != null)
-                                detail.ItemCode = detailObject.itemCode.ToString();
-
-                            if (detailObject.description != null)
-                                detail.Description = detailObject.description.ToString();
-                            else if (detailObject.itemCode == null && detailObject.accNo == null)
-                                detail.Description = "Particulars";
-
-                            if (detailObject.location != null)
-                                detail.Location = detailObject.location.ToString();
-
-                            if (detailObject.project != null)
-                                detail.ProjNo = detailObject.project.ToString();
-
-                            if (detailObject.department != null)
-                                detail.DeptNo = detailObject.department.ToString();
-
-                            if (detailObject.uom != null)
-                                detail.UOM = detailObject.uom.ToString();
-
-                            if (detailObject.quantity != null)
-                                detail.Qty = decimal.Parse(detailObject.quantity.ToString());
-
-                            if (detailObject.unitPrice != null)
-                                detail.UnitPrice = decimal.Parse(detailObject.unitPrice.ToString());
-
-                            if (detailObject.discount != null)
-                                detail.Discount = detailObject.discount.ToString();
-
-                            if (detailObject.amount != null)
-                                detail.SubTotal = decimal.Parse(detailObject.amount.ToString());
-
-                            if (detailObject.taxCode != null)
-                                detail.TaxCode = detailObject.taxCode.ToString();
-                        }
-                    }
-
-                    doc.Save();
-                    Log($"{DoctypeName} added: {doc.DocNo}");
-
-                    return $"{DoctypeName} added: {doc.DocNo}";
-                }
-                catch (Exception ex)
-                {
-                    Log($"{DoctypeName} add error: {ex.Message}");
-                    throw;
-                }
+                Log($"{DoctypeName} add error: Login failed");
+                return Response.AsJson(new { success = false, message = $"{DoctypeName} add error: Login failed" });
             }
-            Log($"{DoctypeName} add error: Login failed");
-            return $"{DoctypeName} add error: Login failed";
+            try
+            {
+                if (data.debtorCode == null || string.IsNullOrWhiteSpace(data.debtorCode.ToString()))
+                    return BadRequest("debtorCode is required.");
+                if (data.date == null)
+                    return BadRequest("date (dd-MM-yyyy) is required.");
+                if (data.detailList == null)
+                    return BadRequest("detailList needs at least one line.");
+
+                AutoCount.Invoicing.Sales.Invoice.InvoiceCommand cmd =
+                    AutoCount.Invoicing.Sales.Invoice.InvoiceCommand.Create(userSession, userSession.DBSetting);
+                AutoCount.Invoicing.Sales.Invoice.Invoice doc = cmd.AddNew();
+
+                if (data.docNo != null && !string.IsNullOrEmpty(data.docNo.ToString()))
+                    doc.DocNo = data.docNo.ToString();
+                if (data.docNoFormatName != null && !string.IsNullOrEmpty(data.docNoFormatName.ToString()))
+                    doc.DocNoFormatName = data.docNoFormatName.ToString();
+                doc.DebtorCode = data.debtorCode.ToString();
+                doc.DocDate = DateStringToDateTime(data.date.ToString());
+                if (data.displayTerm != null && !string.IsNullOrEmpty(data.displayTerm.ToString()))
+                    doc.DisplayTerm = data.displayTerm.ToString();
+                if (data.description != null)
+                    doc.Description = data.description.ToString();
+                if (data.refNo != null)
+                    doc.RefNo = data.refNo.ToString();
+                if (data.note != null)
+                    doc.Note = data.note.ToString();
+                if (data.currencyRate != null)
+                    doc.CurrencyRate = decimal.Parse(data.currencyRate.ToString());
+                if (data.agent != null)
+                    doc.Agent = data.agent.ToString();
+                if (data.shipInfo != null)
+                    doc.ShipInfo = data.shipInfo;
+
+                int lines = 0;
+                foreach (dynamic detailObject in data.detailList)
+                {
+                    AutoCount.Invoicing.Sales.Invoice.InvoiceDetail detail = doc.AddDetail();
+                    lines++;
+                    if (detailObject.accNo != null)
+                        detail.AccNo = detailObject.accNo.ToString();
+                    if (detailObject.itemCode != null)
+                        detail.ItemCode = detailObject.itemCode.ToString();
+                    if (detailObject.description != null)
+                        detail.Description = detailObject.description.ToString();
+                    else if (detailObject.itemCode == null && detailObject.accNo == null)
+                        detail.Description = "Particulars";
+                    if (detailObject.location != null)
+                        detail.Location = detailObject.location.ToString();
+                    if (detailObject.project != null)
+                        detail.ProjNo = detailObject.project.ToString();
+                    else if (detailObject.projNo != null)
+                        detail.ProjNo = detailObject.projNo.ToString();
+                    if (detailObject.department != null)
+                        detail.DeptNo = detailObject.department.ToString();
+                    else if (detailObject.deptNo != null)
+                        detail.DeptNo = detailObject.deptNo.ToString();
+                    if (detailObject.uom != null)
+                        detail.UOM = detailObject.uom.ToString();
+                    if (detailObject.quantity != null)
+                        detail.Qty = decimal.Parse(detailObject.quantity.ToString());
+                    if (detailObject.unitPrice != null)
+                        detail.UnitPrice = decimal.Parse(detailObject.unitPrice.ToString());
+                    if (detailObject.discount != null)
+                        detail.Discount = detailObject.discount.ToString();
+                    if (detailObject.amount != null)
+                        detail.SubTotal = decimal.Parse(detailObject.amount.ToString());
+                    // Tax code LAST: setting the item or account fills its default tax code.
+                    // Sent as null or "" = no tax (never "": no TaxCode "" exists); left out = item default.
+                    if (HasKey(detailObject, "taxCode"))
+                    {
+                        string tax = detailObject.taxCode == null ? "" : detailObject.taxCode.ToString().Trim();
+                        detail.TaxCode = tax.Length == 0 ? null : tax;
+                    }
+                }
+                if (lines == 0)
+                    return BadRequest("detailList needs at least one line.");
+
+                doc.Save();
+                Log($"{DoctypeName} added: {doc.DocNo}");
+                return Response.AsJson(new { success = true, docNo = doc.DocNo, message = $"{DoctypeName} added: {doc.DocNo}" });
+            }
+            catch (Exception ex)
+            {
+                Log($"{DoctypeName} add error: {ex.Message}");
+                return Utils.ToErrorResponse(ex);
+            }
+        }
+
+        private Response BadRequest(string message)
+        {
+            var response = (Response)Response.AsJson(new { success = false, message = message + " Nothing was saved." });
+            response.StatusCode = HttpStatusCode.BadRequest;
+            return response;
+        }
+
+        private static bool HasKey(dynamic obj, string key)
+        {
+            var j = obj as Newtonsoft.Json.Linq.JObject;
+            if (j != null) return j.ContainsKey(key);
+            var d = obj as IDictionary<string, object>;
+            return d != null && d.ContainsKey(key);
         }
 
         private string Edit(dynamic data)

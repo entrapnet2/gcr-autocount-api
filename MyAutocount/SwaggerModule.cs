@@ -487,18 +487,20 @@ namespace GCR_autocount_api
                 ["/SalesInvoice/count"] = GetPathItem("GET", "Count Sales Invoices", "Sales", "Get total number of sales invoice records. Supports optional $filter for filtered counts (e.g., SourceDocNos like '%DO-0001%' to count invoices linked to a delivery order)"),
                 ["/SalesInvoice/getSingle/{docNo}"] = GetPathItem("GET", "Get Single Sales Invoice", "Sales", "Retrieve a single sales invoice.\n\n**Extra Field:** `SourceDocNos` - comma-separated delivery order number(s) this invoice was transferred from (empty if created directly)"),
                 ["/SalesInvoice/getDetail/{docNo}"] = GetPathItem("GET", "Get Sales Invoice Details", "Sales", "Retrieve invoice with details"),
-                ["/SalesInvoice/add"] = GetPathItem("POST", "Add Sales Invoice", "Sales", "Create a new sales invoice\n\n**ON HOLD**: SDK/DB schema mismatch - 'WithholdingTaxVersion' column required by SDK but not in database. Awaiting resolution.", true, new {
-                    docNo = "INV-00001",
-                    debtorCode = "2200-J001",
+                ["/SalesInvoice/add"] = GetPathItem("POST", "Add Sales Invoice", "Sales", "Create a new sales invoice. Answers JSON {success, docNo, message}. docNo optional (AutoCount numbers it). Optional: docNoFormatName, refNo, note, displayTerm. Per line: project/projNo, department/deptNo; taxCode null or empty = no tax, left out = the item's tax code.", true, new {
+                    debtorCode = "300-A001",
                     date = "15-01-2024",
-                    shipInfo = "Deliver to customer address",
+                    displayTerm = "30 DAYS",
+                    description = "Professional fees",
+                    refNo = "PO-123",
                     detailList = new[] {
                         new {
-                            itemCode = "01Z01Z01001BLU",
-                            uom = "UNT",
-                            quantity = 10,
-                            unitPrice = 10.00,
-                            discount = "0"
+                            itemCode = "SERVICE",
+                            description = "Accounting fee for December",
+                            quantity = 1,
+                            unitPrice = 1200.00,
+                            taxCode = "SV-8",
+                            project = "HQ"
                         }
                     }
                 }),
