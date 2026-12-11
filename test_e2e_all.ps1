@@ -442,7 +442,9 @@ $result = Test-ApiEndpoint -Name "POST SalesInvoice/add (simple)" -Method Post -
 Write-Host "   $($result.Status): POST /SalesInvoice/add" -ForegroundColor $(if($result.Status -eq "PASS"){"Green"}else{"Red"})
 
 if ($result.Status -eq "PASS" -and $result.Response) {
-    $savedDocNo = $result.Response -replace ".*added: ", ""
+    # /add answers JSON {success, docNo, message} (v1.0.21+); fall back to the old plain-text "added: " parse
+    $savedDocNo = $result.Response.docNo
+    if ([string]::IsNullOrEmpty($savedDocNo)) { $savedDocNo = $result.Response -replace ".*added: ", "" }
     
     $result = Test-ApiEndpoint -Name "GET SalesInvoice/getSingle" -Method Get -Endpoint "/SalesInvoice/getSingle/$savedDocNo" -Headers $headers
     Write-Host "   $($result.Status): GET /SalesInvoice/getSingle/$savedDocNo" -ForegroundColor $(if($result.Status -eq "PASS"){"Green"}else{"Red"})
